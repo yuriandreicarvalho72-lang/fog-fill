@@ -258,6 +258,28 @@ async function draw() {
   } finally { drawing = false; }
 }
 
+// Atualização leve e rápida só do contorno dos cones que giram (varredura) ou andam (ronda): sem refazer o resto do desenho.
+let fastBusy = false;
+async function fastCones() {
+  if (!ready || fastBusy || drawing) return;
+  const now = Date.now(), upd = new Map();
+  for (const it of items) {
+    const cam = camOf(it);
+    if (!cam || !(cam.sweep > 0 || rondaOf(it)?.on)) continue;
+    const id = lid("cone", it.id);
+    if (shown.has(id) && shown.get(id) !== "") upd.set(id, { it, cam });
+  }
+  if (!upd.size) return;
+  fastBusy = true;
+  try {
+    const cmds = new Map();
+    for (const [id, { it, cam }] of upd) cmds.set(id, coneCommands(it, cam, now));
+    await OBR.scene.local.updateItems([...upd.keys()], (d) => {
+      for (const c of d) { const u = upd.get(c.id); c.position = { ...u.it.position }; c.commands = cmds.get(c.id); }
+    }).catch(() => { for (const id of upd.keys()) shown.delete(id); });
+  } finally { fastBusy = false; }
+}
+
 async function clearLocal() {
   const mine = (await OBR.scene.local.getItems().catch(() => [])).filter((i) => i.metadata?.[LOCAL]);
   if (mine.length) await OBR.scene.local.deleteItems(mine.map((i) => i.id)).catch(() => {});
@@ -510,7 +532,7 @@ function setDoors(ids, open) {
 }
 function patrolTick() {
   if (!leader || !ready) return;
-  const now = Date.now(), dt = Math.min(1000, now - (lastPatrol || now - 250));
+  const now = Date.now(), dt = Math.min(1000, now - (lastPatrol || now - 125));
   lastPatrol = now;
   const upd = [];
   const doorOps = [];
@@ -578,8 +600,15 @@ function loop() {
   }
   tm = setTimeout(loop, sweeping ? 160 : hasLasers ? 200 : 400);
 }
+// cones fluidos: o contorno dos que giram ou andam é atualizado ~25 vezes por segundo (o perfil do Otimizador espaça: sweepMs/4)
+let ftm = null;
+function fastLoop() {
+  clearTimeout(ftm);
+  if (ready) fastCones().catch(() => {});
+  ftm = setTimeout(fastLoop, Math.max(40, Math.round((perf?.vig?.sweepMs ?? 160) / 4)));
+}
 let ptm = null;
-const patrolLoop = () => { clearTimeout(ptm); try { patrolTick(); } catch (e) { console.error(`[${ID}] ronda`, e); } ptm = setTimeout(patrolLoop, 250); };
+const patrolLoop = () => { clearTimeout(ptm); try { patrolTick(); } catch (e) { console.error(`[${ID}] ronda`, e); } ptm = setTimeout(patrolLoop, 125); };
 
 async function loadScene() {
   ready = false;
@@ -704,7 +733,9 @@ OBR.onReady(async () => {
   // ----- cena -----
   if (await OBR.scene.isReady()) await loadScene();
   OBR.scene.onReadyChange((r) => { if (r) loadScene(); else { ready = false; shown.clear(); } });
-  OBR.scene.items.onChange((list) => { items = list; walls = wallsFrom([...localWalls, ...items]); watchNodes(); if (watch) syncFeed(watch); draw(); });
+  let drawT = null;
+  const drawSoon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 80); }; // junta as mudanças de itens (guardas andando) num só redesenho
+  OBR.scene.items.onChange((list) => { items = list; walls = wallsFrom([...localWalls, ...items]); watchNodes(); if (watch) syncFeed(watch); drawSoon(); });
   OBR.scene.local.onChange((list) => {
     const w = list.filter((i) => i.type === "WALL" || i.metadata?.["com.battle-system.smoke/isVisionLine"]);
     const sig = JSON.stringify(w.map((i) => [i.id, i.position, i.rotation, i.points, i.blocking]));
@@ -722,5 +753,6 @@ OBR.onReady(async () => {
   });
   OBR.scene.grid.onChange((g) => { dpi = g.dpi || dpi; draw(); });
   loop();
+  fastLoop();
   patrolLoop();
 });

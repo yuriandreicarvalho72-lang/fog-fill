@@ -141,3 +141,6 @@ Feixe vermelho que dispara quando alguém o corta (alarme de cofre, corredor com
 - **Ver pela câmera:** o botão **👁 Ver pela câmera** aparece só para câmeras **hackeadas** (o hack já passa pela aprovação do mestre). A tela do jogador é **enquadrada na câmera** e tudo fora do cone fica **escuro** (máscara local na camada Pointer, só nesta tela; o cone respeita as paredes e acompanha a varredura). **■ Parar de ver a câmera** devolve o enquadramento. Se o mestre desfaz o hack (ou a câmera some), a visão cai sozinha. O mestre pode ver por qualquer câmera, para testar.
 - **Limite:** o Owlbear não deixa um jogador ver o mapa que o fog dele esconde. A máscara escurece o resto, mas dentro do cone continua valendo o fog do jogador: para ele ver a área, ela precisa estar revelada.
 - Testes: `node test/core.mjs`; `tools/emulador/exemplos/vigilancia-ver-pela-camera.cjs`.
+
+## Cone fluido (1.6.1)
+O contorno dos cones que giram (varredura) ou andam (ronda) é atualizado ~25 vezes por segundo por um laço leve, separado do redesenho completo (cores, alertas). A ronda dos guardas anda ~8 passos por segundo (antes 4), sem mudar a velocidade. Os perfis do Otimizador espaçam o laço (varredura/4: 62, 125, 250 ms).
