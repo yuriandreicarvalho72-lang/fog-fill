@@ -41,6 +41,7 @@ const { chromium } = require('playwright');
         OBR_SCENE_LOCAL_DELETE_ITEMS: (d) => { window.local = window.local.filter((i) => !d.ids.includes(i.id)); return {}; },
         OBR_SCENE_LOCAL_UPDATE_ITEMS: () => ({}),
         OBR_PLAYER_GET_SELECTION: () => ({ selection: [] }),
+        OBR_PLAYER_DESELECT: (d) => { window.deselected = (window.deselected || []).concat(d.items || []); return {}; },
         OBR_BROADCAST_SEND_MESSAGE: (d) => { window.sent.push([d.channel, d.data]); return {}; },
       });
     }, [role, id, conn, access, prefs]);
@@ -68,6 +69,14 @@ const { chromium } = require('playwright');
   ok('nó oculto na Matriz, item invisível e objeto sem nó não aparecem', [c.ra.oculto, c.ra.invisivel, c.ra.semno], [undefined, undefined, undefined]);
   ok('círculo do alcance (12 quadrados = 2400 px) só para o deck dela', c.varr, [['ana1', 'POINTER', 2400]]);
   ok('círculo do alcance preso ao token do deck (anda junto), sem escalar com ele, mas seguindo a posição', c.prende, [['ana1', true, false]]);
+  const hit = await ana.evaluate(() => Object.fromEntries(window.local.filter((i) => /^vigilancia-(ra|ring)-(perto|longe)$/.test(i.id)).map((i) => [i.id.replace('vigilancia-', ''), i.disableHit])));
+  ok('nó da varredura (ao alcance) é clicável; o fora do alcance continua sem clique', hit, { 'ra-perto': false, 'ring-perto': false, 'ra-longe': true, 'ring-longe': true });
+  await ana.evaluate(() => window.emit('OBR_PLAYER_EVENT_CHANGE', { player: { id: 'ana', role: 'PLAYER', selection: ['vigilancia-ring-perto'] } }));
+  await ana.waitForTimeout(500);
+  ok('clicar no anel de um nó da varredura: solta a seleção (e abre o painel)', await ana.evaluate(() => window.deselected || []), ['vigilancia-ring-perto']);
+  await ana.evaluate(() => { window.deselected = []; window.emit('OBR_PLAYER_EVENT_CHANGE', { player: { id: 'ana', role: 'PLAYER', selection: ['vigilancia-ring-longe'] } }); });
+  await ana.waitForTimeout(400);
+  ok('clicar num nó fora do alcance não faz nada', await ana.evaluate(() => window.deselected || []), []);
   const lbl = await ana.evaluate(() => window.local.filter((i) => i.id.includes('-etiq-')).map((i) => [i.id, i.layer]));
   ok('etiqueta de um nó ao alcance também sobe', lbl, [['vigilancia-etiq-etq', 'POINTER']]);
 

@@ -35,6 +35,7 @@ let ready = false;
 let estGroups = []; // prédios/andares do Estados (câmeras só veem o próprio andar)
 let ruido = ruidoCfg({});    // chave geral e alcances do ruído (metadado da cena)
 const noises = [];           // barulhos recentes, só para o mestre ver o círculo { id, x, y, raio, until }
+const scanNodes = new Set(); // nós que a varredura do cyberdeck mostra agora (viram clicáveis)
 const patrols = new Map();   // guarda -> estado da ronda (só no líder)
 
 const shown = new Map();      // id local -> assinatura do que está desenhado
@@ -77,6 +78,7 @@ function wanted(now) {
   // varredura do cyberdeck: nós ao alcance do cyberdeck aparecem POR CIMA da névoa (camada POINTER), só nesta tela
   const raio = Number.isFinite(Number(prefs.raio)) ? Number(prefs.raio) : 12;
   const scan = !gm && ra && prefs.varredura !== false && myDecks.length > 0;
+  scanNodes.clear();
   if (scan && raio > 0) {
     for (const d of myDeckItems) {
       const r = raio * dpi;
@@ -186,18 +188,19 @@ function wanted(now) {
       const size = Math.max(dpi * 0.9, (it.image ? (it.image.width * dpi) / (it.grid?.dpi || it.image.width) : dpi) * Math.abs(it.scale?.x ?? 1)) * 1.1;
       const text = `${iconOf(node.type)} ${node.name} · ${stateLabel(node.state)}${node.hidden ? " (oculto)" : ""}`;
       const thru = scan && inScan(it.position, myDecks, dpi, raio); // ao alcance do cyberdeck: desenha acima da névoa
+      if (thru) scanNodes.add(it.id);
       out.set(lid("ra", it.id), {
         sig: JSON.stringify([it.position, size, text, color, thru]),
         build: () => tag(buildLabel().position({ x: it.position.x, y: it.position.y - size / 2 }).plainText(text)
           .backgroundColor("#061a24").backgroundOpacity(0.85).fillColor(color).fontWeight(700).fontSize(Math.max(14, dpi / 7))
-          .cornerRadius(6).pointerDirection("DOWN").pointerHeight(6).pointerWidth(10).layer(thru ? "POINTER" : "TEXT").name(`Matriz: ${node.name}`))
+          .cornerRadius(6).pointerDirection("DOWN").pointerHeight(6).pointerWidth(10).layer(thru ? "POINTER" : "TEXT").name(`Matriz: ${node.name}`)).disableHit(!thru)
           .id(lid("ra", it.id)).build(),
       });
       out.set(lid("ring", it.id), {
         sig: JSON.stringify([it.position, size, color, thru]),
-        build: () => tag(buildShape().shapeType("HEXAGON").position(it.position).width(size).height(size).fillOpacity(0)
+        build: () => tag(buildShape().shapeType("HEXAGON").position(it.position).width(size).height(size).fillColor(color).fillOpacity(thru ? 0.12 : 0)
           .strokeColor(color).strokeOpacity(0.9).strokeWidth(Math.max(2, dpi / 40)).strokeDash([dpi / 12, dpi / 16])
-          .layer(thru ? "POINTER" : "DRAWING")).id(lid("ring", it.id)).build(),
+          .layer(thru ? "POINTER" : "DRAWING")).disableHit(!thru).id(lid("ring", it.id)).build(),
       });
     }
     // etiqueta de RA: rótulo embaixo do item, só para quem tem RA (e, se configurado, perto e na lista "só para")
@@ -658,6 +661,14 @@ OBR.onReady(async () => {
     if (p.role !== role) { role = p.role; refreshLeader(); draw(); }
     const w = p.metadata?.[FEED] || "";
     if (w !== watch) syncFeed(w);
+    // clicou num nó mostrado pela varredura (o item de verdade está sob a névoa): abre o painel já nesse nó
+    const hit = (p.selection || []).find((id) => /^vigilancia-(ra|ring)-/.test(id) && scanNodes.has(id.replace(/^vigilancia-(ra|ring)-/, "")));
+    if (hit && role !== "GM") {
+      const nid = hit.replace(/^vigilancia-(ra|ring)-/, "");
+      OBR.player.deselect([hit]).catch(() => {});
+      try { localStorage.setItem(`${ID}/foco`, JSON.stringify({ id: nid, t: Date.now() })); } catch { /* sem armazenamento */ }
+      controls.openPanel().catch(() => {});
+    }
   });
   OBR.party.onChange(() => refreshLeader());
 

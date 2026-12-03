@@ -378,7 +378,8 @@ function renderPlayer() {
   const decks = ownedBy(myId, items).filter((i) => i.metadata?.[DECK] === true).map((i) => i.position);
   const raio = Number.isFinite(Number(prefs.raio)) ? Number(prefs.raio) : 12;
   const ar = nodesAround(all, decks, dpiP, raio);
-  const row = ({ item: i, dist }) => { const n = nodeOf(i); const wait = asked.get(i.id); return `<div class="effect">
+  const foco = (() => { try { const f = JSON.parse(localStorage.getItem("vigilancia/foco") || "null"); return f && Date.now() - f.t < 30000 ? f.id : ""; } catch { return ""; } })();
+  const row = ({ item: i, dist }) => { const n = nodeOf(i); const wait = asked.get(i.id); return `<div class="effect${foco === i.id ? " foco" : ""}" data-nid="${i.id}">
       <div class="row"><span class="ico">${iconOf(n.type)}</span><b class="grow mname">${esc(n.name)}</b>${dist != null ? `<span class="tag">${dist < 10 ? dist.toFixed(1) : Math.round(dist)} ▢</span>` : ""}${chip(n.state)}</div>
       ${canWatch(i, myId, role, items, access) ? `<div class="btns"><button type="button" class="mini" data-feed="${watching === i.id ? "" : i.id}">${watching === i.id ? "■ Parar de ver a câmera" : "👁 Ver pela câmera"}</button></div>` : (camOf(i) ? '<p class="hint">Para ver por esta câmera, hackeie-a primeiro.</p>' : "")}
       ${wait ? `<p class="hint">Aguardando o mestre: ${esc(stateLabel(wait))}…</p>` : `<div class="btns">${ACTIONS.filter(([v]) => v !== n.state).map(([v, l]) => `<button type="button" class="mini" data-req="${i.id}" data-act="${v}">${l}</button>`).join("")}</div>`}
@@ -391,6 +392,7 @@ function renderPlayer() {
     ${ar.perto.length ? ar.perto.map(row).join("") : '<p class="hint">Nenhum nó da Matriz ao seu alcance.</p>'}
     ${ar.longe.length ? `<p class="hint">${ar.longe.length} nó(s) fora do alcance (aumente o alcance para ver).</p>` : ""}
     ${vis}`;
+  document.querySelector(".effect.foco")?.scrollIntoView({ block: "center" });
   $("pRaio")?.addEventListener("change", (e) => { setPrefs({ ...getPrefs(), raio: Math.max(0, Number(e.target.value) || 0) }); render(); });
   $("pRa").onchange = (e) => setPrefs({ ...getPrefs(), ra: e.target.checked });
   $("pVarr")?.addEventListener("change", (e) => setPrefs({ ...getPrefs(), varredura: e.target.checked }));
@@ -411,6 +413,7 @@ function bindVision() {
   }
   $("pTint")?.addEventListener("change", (e) => setPrefs({ ...getPrefs(), tint: e.target.checked }));
 }
+window.addEventListener("storage", (e) => { if (e.key === "vigilancia/foco") render(); }); // clique num nó da varredura: destaca o nó
 OBR.onReady(async () => {
   applyTheme(await OBR.theme.getTheme());
   role = await OBR.player.getRole();

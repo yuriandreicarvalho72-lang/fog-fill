@@ -146,6 +146,7 @@ Feixe vermelho que dispara quando alguém o corta (alarme de cofre, corredor com
 
 O jogador com **cyberdeck/commlink** (token marcado pelo mestre) vê, **através da névoa**, tudo o que dá para hackear ao alcance dele: nós da Matriz (portas, painéis, arquivos, câmeras, lasers, guardas) com o anel e o rótulo, e a etiqueta de RA dos que são nós.
 - **Alcance:** o mesmo "Alcance do seu commlink" do painel (padrão 12 quadrados; 0 = todos). Mede do centro de cada deck do jogador (vale o mais perto) até o nó. Um círculo tracejado mostra o alcance; ele fica **preso ao token do deck** e anda junto enquanto você o arrasta (1.7.1).
+- **Clicar no nó (1.7.2):** o anel e o rótulo dos nós da varredura são clicáveis (o item de verdade fica sob a névoa e não dá para clicar nele). Clicar abre o painel da Matriz já com aquele nó destacado, onde estão os botões de hackear, loop, desativar e reativar. Nós fora do alcance continuam sem clique.
 - **Desligar:** caixa "Varredura: ver os nós ao alcance através da névoa" no painel do jogador (só neste navegador).
 - Só aparecem nós que o jogador já veria na lista: o item precisa estar visível e o nó **não** pode estar "oculto na Matriz". Para um nó escondido de verdade, mantenha-o oculto na Matriz.
 - Acesso liberado só pelo mestre (sem token de cyberdeck) não tem varredura: não há de onde medir.
