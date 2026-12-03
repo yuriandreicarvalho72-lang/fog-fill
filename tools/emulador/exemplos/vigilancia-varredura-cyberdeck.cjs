@@ -57,7 +57,7 @@ const { chromium } = require('playwright');
       if (i.id.startsWith('vigilancia-ra-')) ra[i.id.replace('vigilancia-ra-', '')] = i.layer;
       if (i.id.startsWith('vigilancia-ring-')) ring[i.id.replace('vigilancia-ring-', '')] = i.layer;
     }
-    return { ra, ring, varr: window.local.filter((i) => i.id.startsWith('vigilancia-varr-')).map((i) => [i.id.replace('vigilancia-varr-', ''), i.layer, i.width]) };
+    return { ra, ring, varr: window.local.filter((i) => i.id.startsWith('vigilancia-varr-')).map((i) => [i.id.replace('vigilancia-varr-', ''), i.layer, i.width]), prende: window.local.filter((i) => i.id.startsWith('vigilancia-varr-')).map((i) => [i.attachedTo, (i.disableAttachmentBehavior || []).includes('SCALE'), (i.disableAttachmentBehavior || []).includes('POSITION')]) };
   });
 
   const ana = await open('PLAYER', 'ana', 'p1');
@@ -67,6 +67,7 @@ const { chromium } = require('playwright');
   ok('o anel hexagonal também sobe', [c.ring.perto, c.ring.perto2], ['POINTER', 'POINTER']);
   ok('nó oculto na Matriz, item invisível e objeto sem nó não aparecem', [c.ra.oculto, c.ra.invisivel, c.ra.semno], [undefined, undefined, undefined]);
   ok('círculo do alcance (12 quadrados = 2400 px) só para o deck dela', c.varr, [['ana1', 'POINTER', 2400]]);
+  ok('círculo do alcance preso ao token do deck (anda junto), sem escalar com ele, mas seguindo a posição', c.prende, [['ana1', true, false]]);
   const lbl = await ana.evaluate(() => window.local.filter((i) => i.id.includes('-etiq-')).map((i) => [i.id, i.layer]));
   ok('etiqueta de um nó ao alcance também sobe', lbl, [['vigilancia-etiq-etq', 'POINTER']]);
 

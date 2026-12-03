@@ -83,7 +83,8 @@ function wanted(now) {
       out.set(lid("varr", d.id), {
         sig: JSON.stringify([d.position, r]),
         build: () => tag(buildShape().shapeType("CIRCLE").position(d.position).width(r * 2).height(r * 2).fillColor("#4fc3ff").fillOpacity(0.04)
-          .strokeColor("#4fc3ff").strokeOpacity(0.35).strokeWidth(Math.max(2, dpi / 60)).strokeDash([dpi / 6, dpi / 8]).layer("POINTER").name("Varredura do cyberdeck")).id(lid("varr", d.id)).build(),
+          .strokeColor("#4fc3ff").strokeOpacity(0.35).strokeWidth(Math.max(2, dpi / 60)).strokeDash([dpi / 6, dpi / 8]).layer("POINTER").name("Varredura do cyberdeck")
+          .attachedTo(d.id).disableAttachmentBehavior(["ROTATION", "SCALE", "LOCKED", "COPY"])).id(lid("varr", d.id)).build(), // presa ao token: anda junto enquanto ele é arrastado
       });
     }
   }
