@@ -142,7 +142,11 @@ Feixe vermelho que dispara quando alguém o corta (alarme de cofre, corredor com
 - **Limite:** o Owlbear não deixa um jogador ver o mapa que o fog dele esconde. A máscara escurece o resto, mas dentro do cone continua valendo o fog do jogador: para ele ver a área, ela precisa estar revelada.
 - Testes: `node test/core.mjs`; `tools/emulador/exemplos/vigilancia-ver-pela-camera.cjs`.
 
-## Ver pela câmera segue a varredura (1.8.1)
+## Ver pela câmera revela o cone sozinho (1.9)
+
+Ao assistir uma câmera, o jogador vê **o que está dentro do cone** (que já respeita as paredes e acompanha a varredura) **mesmo sob a névoa dele**, e o resto fica **preto**. Funciona sem o Smoke: a extensão copia, só na tela do jogador, os itens visíveis ao alcance da câmera (mapa, props, tokens, desenhos, textos) para a camada acima da névoa e cobre o que está fora do cone com uma máscara opaca. Itens escondidos do mestre não aparecem. Não vê a luz do Smoke nem os efeitos, só as imagens e formas. Muitos itens grandes ao alcance pesam mais.
+
+## Ver pela câmera segue a varredura (1.8.1, só para a opção do Smoke)
 
 A visão do Smoke segue a **rotação do token**; a varredura da Vigilância só girava o desenho do cone, então a área revelada ficava parada. Agora, em câmera com a opção do Smoke **e** varredura, o token **gira junto** com a varredura enquanto alguém assiste (mestre líder, ~8 vezes por segundo). A direção-base fica guardada em `vigilancia/olhar` e volta ao parar. Deixe "direção" da câmera em 0° e configure o cone do Smoke virado para a frente do token.
 

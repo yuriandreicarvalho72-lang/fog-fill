@@ -1,4 +1,4 @@
-import { smokeSweepPlan, OLHAR, smokeChanges, SMOKE_HAS_VISION, inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
+import { revealItems, smokeSweepPlan, OLHAR, smokeChanges, SMOKE_HAS_VISION, inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
 const ok = (n, v, e) => console.log((JSON.stringify(v) === JSON.stringify(e) ? "ok  " : "ERRO") + " " + n + ": " + JSON.stringify(v));
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -157,4 +157,12 @@ ok("câmera do térreo não vê quem está em cima", seenBy(camDown, [camDown, u
   ok("varredura+smoke: parou de assistir restaura a rotação-base", smokeSweepPlan([girada], [], t), [{ id: 'a', rotation: 30, olhar: null }]);
   ok("varredura+smoke: sem varredura, sem opção ou em ronda nunca gira", [smokeSweepPlan([cam('b', { sweep: 0 })], [{ cam: 'b', gm: true }], t), smokeSweepPlan([cam('c', { smoke: false })], [{ cam: 'c', gm: true }], t), smokeSweepPlan([cam('d')], [{ cam: 'd', gm: true }], t, () => true)], [[], [], []]);
   ok("o cone usa a base guardada, não a rotação girada", coneDir(girada, { dir: 0, sweep: 0 }, t), 30);
+}
+
+// ---- ver pela câmera revela o cone sem depender do Smoke (1.9) ----
+{
+  const camIt = { id: 'cam', type: 'IMAGE', layer: 'PROP', position: { x: 0, y: 0 }, metadata: { [CAM]: {} } };
+  const mk = (id, layer, x, extra = {}) => ({ id, type: 'IMAGE', layer, position: { x, y: 0 }, visible: true, scale: { x: 1, y: 1 }, image: { width: 100, height: 100 }, grid: { dpi: 100 }, zIndex: 0, metadata: {}, ...extra });
+  const items = [camIt, mk('tok', 'CHARACTER', 300), mk('mapa', 'MAP', 100), mk('longe', 'PROP', 5000), mk('oculto', 'PROP', 200, { visible: false }), mk('fog', 'FOG', 100, { type: 'FOG' })];
+  ok("revela: só visíveis ao alcance, mapa antes do token, sem a própria câmera", revealItems(items, camIt, { range: 8 }, 100).map((i) => i.id), ['mapa', 'tok']);
 }

@@ -5,7 +5,7 @@ import { controls } from "./visibility.js";
 import OBR, { buildPath, buildLabel, buildShape, buildEffect, buildCurve } from "@owlbear-rodeo/sdk";
 import {
   CAM, NODE, DECK, ACCESS, STATE_COLOR, camOf, camOn, nodeOf, coneDir, toWorld, OLHAR, olharOf, conePolygon, seenBy, wallsFrom,
-  hasAccess, inScan, smokeChanges, smokeSweepPlan, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
+  hasAccess, inScan, smokeChanges, smokeSweepPlan, revealItems, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
   VISION, ONLY, TINT, activeModes, toggleVision, visionOf, ownedBy, EST_GROUPS, sameFloor,
   LASER, laserOf, laserOn, isLaserShape, laserSegments, laserTouched, laserWatchers, laserStep,
 } from "./core.js";
@@ -131,11 +131,18 @@ function wanted(now) {
     // ver pela câmera: escurece tudo fora do cone, só nesta tela
     if (cam && watch === it.id && canWatch(it, myId, role, items, access)) {
       const cmds = maskCommands(coneCommands(it, cam, now));
+      // revela o que há no cone: cópias locais dos itens ao alcance, acima da névoa; a máscara (opaca) cobre o resto
+      revealItems(items, it, cam, dpi).forEach((src, i) => {
+        const copy = JSON.parse(JSON.stringify(src));
+        delete copy.attachedTo;
+        Object.assign(copy, { id: lid("rev", src.id), visible: true, locked: true, disableHit: true, layer: "POINTER", zIndex: 1000 + i, metadata: { [LOCAL]: true } });
+        out.set(copy.id, { sig: JSON.stringify([src.position, src.rotation, src.scale, src.image?.url, src.text?.plainText, src.style, src.width, src.height, src.points, i]), build: () => copy });
+      });
       out.set(lid("feed", it.id), {
         sig: JSON.stringify([it.position, cmds]),
         live: { cmds, mask: true },
-        build: () => tag(buildPath().position(it.position).commands(cmds).fillRule("evenodd").fillColor("#05070a").fillOpacity(0.9)
-          .strokeOpacity(0).strokeWidth(0).layer("POINTER").name(`Vendo pela câmera: ${itemName(it)}`)).id(lid("feed", it.id)).build(),
+        build: () => tag(buildPath().position(it.position).commands(cmds).fillRule("evenodd").fillColor("#05070a").fillOpacity(1)
+          .strokeOpacity(0).strokeWidth(0).zIndex(10000000).layer("POINTER").name(`Vendo pela câmera: ${itemName(it)}`)).id(lid("feed", it.id)).build(),
       });
     }
     // visão especial: o item "só em térmica/baixa luz" fica escondido; quem tem o modo ligado vê uma cópia local

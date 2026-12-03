@@ -10,7 +10,7 @@ function manifest() {
     generateBundle() {
       const m = {
         name: "Vigilância",
-        version: "1.8.1",
+        version: "1.9.0",
         manifest_version: 1,
         author: "Yuri",
         description: "Câmeras, lasers, ruído, ronda de guardas, verdade por jogador e a camada RA da Matriz (hack com aprovação do mestre).",

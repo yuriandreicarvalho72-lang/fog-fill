@@ -413,3 +413,26 @@ export function smokeSweepPlan(items, watchers, now = Date.now(), skip = () => f
   }
   return out;
 }
+
+const REVEAL_LAYERS = ["MAP", "DRAWING", "PROP", "MOUNT", "CHARACTER", "ATTACHMENT", "NOTE", "TEXT"];
+const REVEAL_TYPES = new Set(["IMAGE", "SHAPE", "CURVE", "PATH", "LABEL", "TEXT"]);
+/**
+ * Ver pela câmera: itens da cena que a máscara deixa aparecer dentro do cone, mesmo sob a névoa do jogador.
+ * Só o que é visível e está ao alcance da câmera (a distância máxima do cone + o tamanho do item), na ordem de empilhamento.
+ * Devolve os itens originais; quem chama copia para a camada acima da névoa.
+ */
+export function revealItems(items, camItem, cam, dpi) {
+  const reach = (cam.range ?? 8) * dpi;
+  const out = [];
+  for (const it of items) {
+    if (it.id === camItem.id || it.visible === false || !REVEAL_TYPES.has(it.type)) continue;
+    const rank = REVEAL_LAYERS.indexOf(it.layer);
+    if (rank < 0 || it.metadata?.["vigilancia/local"]) continue;
+    let ext = dpi * 2;
+    if (it.image) ext = Math.hypot(it.image.width, it.image.height) * Math.abs(it.scale?.x ?? 1) * (dpi / (it.grid?.dpi || it.image.width || dpi));
+    else if (it.width) ext = Math.hypot(it.width, it.height || it.width) * Math.abs(it.scale?.x ?? 1);
+    if (Math.hypot(it.position.x - camItem.position.x, it.position.y - camItem.position.y) > reach + ext) continue;
+    out.push({ it, rank });
+  }
+  return out.sort((a, b) => a.rank - b.rank || (a.it.zIndex ?? 0) - (b.it.zIndex ?? 0)).map((x) => x.it);
+}
