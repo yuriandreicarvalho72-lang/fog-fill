@@ -18,7 +18,9 @@ export const STATE_COLOR = { ativo: "#4fc3ff", desativado: "#8a8f98", loop: "#c0
 export const iconOf = (type) => TYPES.find((t) => t[0] === type)?.[2] || "◈";
 export const stateLabel = (s) => STATES.find((x) => x[0] === s)?.[1] || s;
 
-export const DEFAULT_CAM = { angle: 90, range: 8, dir: 0, sweep: 0, period: 8, showAll: false, alertAll: false, ignore: [], hiddenSeen: false, ouve: false, verGuardas: false };
+export const DEFAULT_CAM = { angle: 90, range: 8, dir: 0, sweep: 0, period: 8, showAll: false, alertAll: false, ignore: [], hiddenSeen: false, ouve: false, verGuardas: false, smoke: false };
+// Chave do Smoke & Spectre que liga/desliga a visão de um token (alcance, cone e falloff ficam como o mestre configurou no Smoke).
+export const SMOKE_HAS_VISION = "com.battle-system.smoke/hasVision";
 
 export const camOf = (it) => (it?.metadata?.[CAM] ? { ...DEFAULT_CAM, ...it.metadata[CAM] } : null);
 export function nodeOf(it) {
@@ -370,4 +372,21 @@ export function laserStep(inside, touching, last, now, cooldownS) {
   const fresh = touching.filter((id) => !inside.has(id));
   const fire = fresh.length > 0 && now - last >= Math.max(0, cooldownS) * 1000;
   return { fresh, fire, inside: new Set(touching) };
+}
+
+/**
+ * Visão do Smoke das câmeras: só as câmeras com "smoke" ligado entram. Ligada enquanto alguém assiste
+ * (jogador: só com a câmera hackeada; mestre: qualquer câmera), desligada fora disso.
+ * watchers = [{ cam: id da câmera, gm: o espectador é mestre }]. Devolve só o que precisa mudar: [{ id, on }].
+ */
+export function smokeChanges(items, watchers) {
+  const out = [];
+  for (const it of items) {
+    const cam = camOf(it);
+    if (!cam || !cam.smoke) continue;
+    const st = nodeOf(it)?.state ?? "ativo";
+    const on = watchers.some((w) => w.cam === it.id && (w.gm || st === "hackeado"));
+    if ((it.metadata?.[SMOKE_HAS_VISION] === true) !== on) out.push({ id: it.id, on });
+  }
+  return out;
 }

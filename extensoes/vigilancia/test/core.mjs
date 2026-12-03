@@ -1,4 +1,4 @@
-import { inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
+import { smokeChanges, SMOKE_HAS_VISION, inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
 const ok = (n, v, e) => console.log((JSON.stringify(v) === JSON.stringify(e) ? "ok  " : "ERRO") + " " + n + ": " + JSON.stringify(v));
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -132,4 +132,16 @@ ok("câmera do térreo não vê quem está em cima", seenBy(camDown, [camDown, u
   ok("varredura: fora do alcance de todos", inScan({ x: 1000, y: 0 }, d, 100, 5), false);
   ok("varredura: alcance 0 = tudo, sem deck = nada", [inScan({ x: 9999, y: 0 }, d, 100, 0), inScan({ x: 0, y: 0 }, [], 100, 10)], [true, false]);
   ok("varredura: na borda conta", inScan({ x: 1000, y: 0 }, [{ x: 0, y: 0 }], 100, 10), true);
+}
+
+// ---- visão do Smoke nas câmeras assistidas (1.8) ----
+{
+  const cam = (id, extra = {}, node = { state: 'hackeado' }, md = {}) => ({ id, type: 'IMAGE', position: { x: 0, y: 0 }, metadata: { [CAM]: { smoke: true, ...extra }, [NODE]: node, ...md } });
+  const c1 = cam('c1'), c2 = cam('c2', {}, { state: 'ativo' }), c3 = { ...cam('c3'), metadata: { [CAM]: {}, [NODE]: { state: 'hackeado' } } };
+  ok("smoke: jogador assistindo câmera hackeada liga a visão", smokeChanges([c1, c2, c3], [{ cam: 'c1', gm: false }]), [{ id: 'c1', on: true }]);
+  ok("smoke: câmera não hackeada não liga para jogador; para o mestre liga", [smokeChanges([c2], [{ cam: 'c2', gm: false }]), smokeChanges([c2], [{ cam: 'c2', gm: true }])], [[], [{ id: 'c2', on: true }]]);
+  ok("smoke: câmera sem a opção ligada nunca é tocada", smokeChanges([c3], [{ cam: 'c3', gm: true }]), []);
+  const ligada = cam('c4', {}, { state: 'hackeado' }, { [SMOKE_HAS_VISION]: true });
+  ok("smoke: ninguém assistindo desliga; já no estado certo não muda", [smokeChanges([ligada], []), smokeChanges([ligada], [{ cam: 'c4', gm: false }])], [[{ id: 'c4', on: false }], []]);
+  ok("smoke: hack desfeito com jogador ainda apontando para ela desliga", smokeChanges([cam('c5', {}, { state: 'ativo' }, { [SMOKE_HAS_VISION]: true })], [{ cam: 'c5', gm: false }]), [{ id: 'c5', on: false }]);
 }

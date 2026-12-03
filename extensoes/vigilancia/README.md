@@ -142,6 +142,14 @@ Feixe vermelho que dispara quando alguém o corta (alarme de cofre, corredor com
 - **Limite:** o Owlbear não deixa um jogador ver o mapa que o fog dele esconde. A máscara escurece o resto, mas dentro do cone continua valendo o fog do jogador: para ele ver a área, ela precisa estar revelada.
 - Testes: `node test/core.mjs`; `tools/emulador/exemplos/vigilancia-ver-pela-camera.cjs`.
 
+## Ver pela câmera revela o cone na névoa (1.8, Smoke & Spectre)
+
+Opcional por câmera: no painel da câmera, **🌫 Revelar o cone na névoa (Smoke & Spectre) enquanto alguém assiste**. Enquanto um jogador assiste a câmera (só **hackeada**; o mestre pode em qualquer uma), a extensão liga a visão do Smoke nesse token; ao parar, desliga. Quem escreve é o mestre líder.
+- **Configure antes no Smoke:** botão direito na câmera → **Enable Vision**, ajuste alcance, ângulo (cone) e falloff. O Smoke não documenta como outra extensão cria essas configurações, então a Vigilância só mexe na chave `com.battle-system.smoke/hasVision` (liga/desliga) e deixa o resto como você deixou.
+- **Dono do token = mestre:** pelas regras do Smoke, a visão de um token do mestre é vista por **todos os jogadores**; a área fica revelada para a mesa inteira enquanto alguém assiste.
+- Ao marcar a opção, a visão do Smoke da câmera passa a ficar **desligada** quando ninguém assiste.
+- Testes: `test/core.mjs` (`smokeChanges`) e `tools/emulador/exemplos/vigilancia-smoke-camera.cjs`. Não testado com o Smoke de verdade.
+
 ## Varredura do cyberdeck (1.7)
 
 O jogador com **cyberdeck/commlink** (token marcado pelo mestre) vê, **através da névoa**, tudo o que dá para hackear ao alcance dele: nós da Matriz (portas, painéis, arquivos, câmeras, lasers, guardas) com o anel e o rótulo, e a etiqueta de RA dos que são nós.

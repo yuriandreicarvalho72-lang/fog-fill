@@ -5,7 +5,7 @@ import { controls } from "./visibility.js";
 import OBR, { buildPath, buildLabel, buildShape, buildEffect, buildCurve } from "@owlbear-rodeo/sdk";
 import {
   CAM, NODE, DECK, ACCESS, STATE_COLOR, camOf, camOn, nodeOf, coneDir, toWorld, OLHAR, olharOf, conePolygon, seenBy, wallsFrom,
-  hasAccess, inScan, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
+  hasAccess, inScan, smokeChanges, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
   VISION, ONLY, TINT, activeModes, toggleVision, visionOf, ownedBy, EST_GROUPS, sameFloor,
   LASER, laserOf, laserOn, isLaserShape, laserSegments, laserTouched, laserWatchers, laserStep,
 } from "./core.js";
@@ -339,6 +339,28 @@ async function syncFeed(want) {
   }
 }
 
+// ---------- visão do Smoke nas câmeras assistidas (só o mestre líder mexe) ----------
+let smokeBusy = false, smokeAgain = false;
+async function syncSmoke() {
+  if (!ready || role !== "GM" || !leader) return;
+  if (!items.some((i) => camOf(i)?.smoke) ) return;
+  if (smokeBusy) { smokeAgain = true; return; }
+  smokeBusy = true;
+  try {
+    do {
+      smokeAgain = false;
+      const players = await OBR.party.getPlayers().catch(() => []);
+      const watchers = players.filter((p) => p.metadata?.[FEED]).map((p) => ({ cam: p.metadata[FEED], gm: p.role === "GM" }));
+      if (watch) watchers.push({ cam: watch, gm: true }); // o próprio mestre
+      const ch = smokeChanges(items, watchers);
+      if (ch.length) {
+        const on = new Map(ch.map((c) => [c.id, c.on]));
+        await OBR.scene.items.updateItems([...on.keys()], (d) => { for (const it of d) it.metadata[SMOKE_HAS_VISION] = on.get(it.id); }).catch((e) => console.error(`[${ID}]`, e));
+      }
+    } while (smokeAgain);
+  } finally { smokeBusy = false; }
+}
+
 // ---------- mestre líder: quem as câmeras veem, nós que mudaram ----------
 function detect(now) {
   for (const it of items) {
@@ -661,6 +683,7 @@ OBR.onReady(async () => {
     if (p.role !== role) { role = p.role; refreshLeader(); draw(); }
     const w = p.metadata?.[FEED] || "";
     if (w !== watch) syncFeed(w);
+    syncSmoke();
     // clicou num nó mostrado pela varredura (o item de verdade está sob a névoa): abre o painel já nesse nó
     const hit = (p.selection || []).find((id) => /^vigilancia-(ra|ring)-/.test(id) && scanNodes.has(id.replace(/^vigilancia-(ra|ring)-/, "")));
     if (hit && role !== "GM") {
@@ -670,7 +693,7 @@ OBR.onReady(async () => {
       controls.openPanel().catch(() => {});
     }
   });
-  OBR.party.onChange(() => refreshLeader());
+  OBR.party.onChange(() => { refreshLeader().then(syncSmoke); });
 
   // ----- ícone do comlink na barra lateral (o jogador abre o painel da Matriz) -----
   await controls.tool.createAction({
@@ -763,7 +786,7 @@ OBR.onReady(async () => {
   OBR.scene.onReadyChange((r) => { if (r) loadScene(); else { ready = false; shown.clear(); } });
   let drawT = null;
   const drawSoon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 80); }; // junta as mudanças de itens (guardas andando) num só redesenho
-  OBR.scene.items.onChange((list) => { items = list; walls = wallsFrom([...localWalls, ...items]); watchNodes(); if (watch) syncFeed(watch); drawSoon(); });
+  OBR.scene.items.onChange((list) => { items = list; walls = wallsFrom([...localWalls, ...items]); watchNodes(); if (watch) syncFeed(watch); drawSoon(); syncSmoke(); });
   OBR.scene.local.onChange((list) => {
     const w = list.filter((i) => i.type === "WALL" || i.metadata?.["com.battle-system.smoke/isVisionLine"]);
     const sig = JSON.stringify(w.map((i) => [i.id, i.position, i.rotation, i.points, i.blocking]));
