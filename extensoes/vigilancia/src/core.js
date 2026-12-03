@@ -390,3 +390,26 @@ export function smokeChanges(items, watchers) {
   }
   return out;
 }
+
+/**
+ * Câmeras com a opção do Smoke e varredura: a visão do Smoke segue a ROTAÇÃO do token, e a varredura só gira o desenho do cone.
+ * Enquanto alguém assiste, o token gira junto com a varredura (a direção-base fica em `vigilancia/olhar`, que o cone já usa);
+ * ao parar, a rotação-base volta. skip(it) = true para quem não deve ser girado (ex.: guarda em ronda).
+ * Devolve só o que precisa mudar: [{ id, rotation, olhar }] (olhar null = apagar a chave).
+ */
+export function smokeSweepPlan(items, watchers, now = Date.now(), skip = () => false) {
+  const out = [];
+  for (const it of items) {
+    const cam = camOf(it);
+    if (!cam || !cam.smoke || !(cam.sweep > 0) || !(cam.period > 0) || skip(it)) continue;
+    const st = nodeOf(it)?.state ?? "ativo";
+    const on = watchers.some((w) => w.cam === it.id && (w.gm || st === "hackeado"));
+    const olhar = olharOf(it);
+    const base = olhar ?? it.rotation ?? 0;
+    if (on) {
+      const target = base + (cam.sweep / 2) * Math.sin((2 * Math.PI * now) / (cam.period * 1000));
+      if (olhar === null || Math.abs(((it.rotation ?? 0) - target + 540) % 360 - 180) > 0.5) out.push({ id: it.id, rotation: target, olhar: base });
+    } else if (olhar !== null) out.push({ id: it.id, rotation: base, olhar: null });
+  }
+  return out;
+}

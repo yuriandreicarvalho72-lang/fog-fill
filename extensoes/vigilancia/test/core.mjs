@@ -1,4 +1,4 @@
-import { smokeChanges, SMOKE_HAS_VISION, inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
+import { smokeSweepPlan, OLHAR, smokeChanges, SMOKE_HAS_VISION, inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
 const ok = (n, v, e) => console.log((JSON.stringify(v) === JSON.stringify(e) ? "ok  " : "ERRO") + " " + n + ": " + JSON.stringify(v));
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -144,4 +144,17 @@ ok("câmera do térreo não vê quem está em cima", seenBy(camDown, [camDown, u
   const ligada = cam('c4', {}, { state: 'hackeado' }, { [SMOKE_HAS_VISION]: true });
   ok("smoke: ninguém assistindo desliga; já no estado certo não muda", [smokeChanges([ligada], []), smokeChanges([ligada], [{ cam: 'c4', gm: false }])], [[{ id: 'c4', on: false }], []]);
   ok("smoke: hack desfeito com jogador ainda apontando para ela desliga", smokeChanges([cam('c5', {}, { state: 'ativo' }, { [SMOKE_HAS_VISION]: true })], [{ cam: 'c5', gm: false }]), [{ id: 'c5', on: false }]);
+}
+
+// ---- câmera com varredura: o token gira junto enquanto alguém assiste (1.8.1) ----
+{
+  const cam = (id, extra = {}, rot = 30, md = {}) => ({ id, type: 'IMAGE', position: { x: 0, y: 0 }, rotation: rot, metadata: { [CAM]: { smoke: true, sweep: 60, period: 8, ...extra }, [NODE]: { state: 'hackeado' }, ...md } });
+  const t = 2000; // seno(2π·2/8) = 1 → desvio +30
+  const p1 = smokeSweepPlan([cam('a')], [{ cam: 'a', gm: false }], t);
+  ok("varredura+smoke: assistindo guarda a base e gira o token", p1.map((u) => [u.id, u.olhar, Math.round(u.rotation)]), [['a', 30, 60]]);
+  const girada = cam('a', {}, 60, { [OLHAR]: 30 });
+  ok("varredura+smoke: já no ângulo certo não muda", smokeSweepPlan([girada], [{ cam: 'a', gm: false }], t), []);
+  ok("varredura+smoke: parou de assistir restaura a rotação-base", smokeSweepPlan([girada], [], t), [{ id: 'a', rotation: 30, olhar: null }]);
+  ok("varredura+smoke: sem varredura, sem opção ou em ronda nunca gira", [smokeSweepPlan([cam('b', { sweep: 0 })], [{ cam: 'b', gm: true }], t), smokeSweepPlan([cam('c', { smoke: false })], [{ cam: 'c', gm: true }], t), smokeSweepPlan([cam('d')], [{ cam: 'd', gm: true }], t, () => true)], [[], [], []]);
+  ok("o cone usa a base guardada, não a rotação girada", coneDir(girada, { dir: 0, sweep: 0 }, t), 30);
 }

@@ -5,7 +5,7 @@ import { controls } from "./visibility.js";
 import OBR, { buildPath, buildLabel, buildShape, buildEffect, buildCurve } from "@owlbear-rodeo/sdk";
 import {
   CAM, NODE, DECK, ACCESS, STATE_COLOR, camOf, camOn, nodeOf, coneDir, toWorld, OLHAR, olharOf, conePolygon, seenBy, wallsFrom,
-  hasAccess, inScan, smokeChanges, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
+  hasAccess, inScan, smokeChanges, smokeSweepPlan, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
   VISION, ONLY, TINT, activeModes, toggleVision, visionOf, ownedBy, EST_GROUPS, sameFloor,
   LASER, laserOf, laserOn, isLaserShape, laserSegments, laserTouched, laserWatchers, laserStep,
 } from "./core.js";
@@ -360,6 +360,31 @@ async function syncSmoke() {
     } while (smokeAgain);
   } finally { smokeBusy = false; }
 }
+
+// A visão do Smoke segue a rotação do token: com varredura, o token gira junto enquanto alguém assiste (líder GM, ~8 por segundo)
+let sweepBusy = false;
+async function syncSmokeSweep() {
+  if (!ready || role !== "GM" || !leader || sweepBusy) return;
+  if (!items.some((i) => camOf(i)?.smoke && camOf(i)?.sweep > 0)) return;
+  sweepBusy = true;
+  try {
+    const players = await OBR.party.getPlayers().catch(() => []);
+    const watchers = players.filter((p) => p.metadata?.[FEED]).map((p) => ({ cam: p.metadata[FEED], gm: p.role === "GM" }));
+    if (watch) watchers.push({ cam: watch, gm: true });
+    const plan = smokeSweepPlan(items, watchers, Date.now(), (it) => !!rondaOf(it)?.on);
+    if (plan.length) {
+      const by = new Map(plan.map((u) => [u.id, u]));
+      await OBR.scene.items.updateItems([...by.keys()], (d) => {
+        for (const it of d) {
+          const u = by.get(it.id);
+          it.rotation = u.rotation;
+          if (u.olhar === null) delete it.metadata[OLHAR]; else it.metadata[OLHAR] = u.olhar;
+        }
+      }).catch((e) => console.error(`[${ID}]`, e));
+    }
+  } finally { sweepBusy = false; }
+}
+setInterval(() => { syncSmokeSweep(); }, 125);
 
 // ---------- mestre líder: quem as câmeras veem, nós que mudaram ----------
 function detect(now) {
