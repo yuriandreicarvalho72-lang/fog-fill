@@ -142,5 +142,15 @@ Feixe vermelho que dispara quando alguém o corta (alarme de cofre, corredor com
 - **Limite:** o Owlbear não deixa um jogador ver o mapa que o fog dele esconde. A máscara escurece o resto, mas dentro do cone continua valendo o fog do jogador: para ele ver a área, ela precisa estar revelada.
 - Testes: `node test/core.mjs`; `tools/emulador/exemplos/vigilancia-ver-pela-camera.cjs`.
 
+## Varredura do cyberdeck (1.7)
+
+O jogador com **cyberdeck/commlink** (token marcado pelo mestre) vê, **através da névoa**, tudo o que dá para hackear ao alcance dele: nós da Matriz (portas, painéis, arquivos, câmeras, lasers, guardas) com o anel e o rótulo, e a etiqueta de RA dos que são nós.
+- **Alcance:** o mesmo "Alcance do seu commlink" do painel (padrão 12 quadrados; 0 = todos). Mede do centro de cada deck do jogador (vale o mais perto) até o nó. Um círculo tracejado mostra o alcance.
+- **Desligar:** caixa "Varredura: ver os nós ao alcance através da névoa" no painel do jogador (só neste navegador).
+- Só aparecem nós que o jogador já veria na lista: o item precisa estar visível e o nó **não** pode estar "oculto na Matriz". Para um nó escondido de verdade, mantenha-o oculto na Matriz.
+- Acesso liberado só pelo mestre (sem token de cyberdeck) não tem varredura: não há de onde medir.
+- O mestre não muda nada. Nós fora do alcance continuam como antes (a névoa os cobre).
+- Técnica: dentro do alcance, o desenho passa para a camada POINTER, acima da névoa. Teste: `tools/emulador/exemplos/vigilancia-varredura-cyberdeck.cjs`.
+
 ## Cone fluido (1.6.1)
 O contorno dos cones que giram (varredura) ou andam (ronda) é atualizado ~25 vezes por segundo por um laço leve, separado do redesenho completo (cores, alertas). A ronda dos guardas anda ~8 passos por segundo (antes 4), sem mudar a velocidade. Os perfis do Otimizador espaçam o laço (varredura/4: 62, 125, 250 ms).

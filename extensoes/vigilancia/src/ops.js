@@ -26,7 +26,7 @@ export const uid = () => Math.random().toString(36).slice(2, 9);
 // preferências deste navegador (ver cones / ver a camada RA)
 const PREFS_KEY = `${ID}/prefs`;
 export function getPrefs() {
-  try { return { cones: true, ra: true, tint: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { cones: true, ra: true, tint: true }; }
+  try { return { cones: true, ra: true, tint: true, varredura: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { cones: true, ra: true, tint: true, varredura: true }; }
 }
 export function setPrefs(p) {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* sem armazenamento: vale só agora */ }

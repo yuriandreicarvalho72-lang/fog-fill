@@ -5,7 +5,7 @@ import { controls } from "./visibility.js";
 import OBR, { buildPath, buildLabel, buildShape, buildEffect, buildCurve } from "@owlbear-rodeo/sdk";
 import {
   CAM, NODE, DECK, ACCESS, STATE_COLOR, camOf, camOn, nodeOf, coneDir, toWorld, OLHAR, olharOf, conePolygon, seenBy, wallsFrom,
-  hasAccess, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
+  hasAccess, inScan, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
   VISION, ONLY, TINT, activeModes, toggleVision, visionOf, ownedBy, EST_GROUPS, sameFloor,
   LASER, laserOf, laserOn, isLaserShape, laserSegments, laserTouched, laserWatchers, laserStep,
 } from "./core.js";
@@ -72,7 +72,21 @@ function wanted(now) {
   const gm = role === "GM";
   const ra = prefs.ra && hasAccess(myId, role, items, access);
   const modes = activeModes(myId, role, items);
-  const myDecks = ownedBy(myId, items).filter((i) => i.metadata?.[DECK] === true).map((i) => i.position);
+  const myDeckItems = ownedBy(myId, items).filter((i) => i.metadata?.[DECK] === true);
+  const myDecks = myDeckItems.map((i) => i.position);
+  // varredura do cyberdeck: nós ao alcance do cyberdeck aparecem POR CIMA da névoa (camada POINTER), só nesta tela
+  const raio = Number.isFinite(Number(prefs.raio)) ? Number(prefs.raio) : 12;
+  const scan = !gm && ra && prefs.varredura !== false && myDecks.length > 0;
+  if (scan && raio > 0) {
+    for (const d of myDeckItems) {
+      const r = raio * dpi;
+      out.set(lid("varr", d.id), {
+        sig: JSON.stringify([d.position, r]),
+        build: () => tag(buildShape().shapeType("CIRCLE").position(d.position).width(r * 2).height(r * 2).fillColor("#4fc3ff").fillOpacity(0.04)
+          .strokeColor("#4fc3ff").strokeOpacity(0.35).strokeWidth(Math.max(2, dpi / 60)).strokeDash([dpi / 6, dpi / 8]).layer("POINTER").name("Varredura do cyberdeck")).id(lid("varr", d.id)).build(),
+      });
+    }
+  }
   // filtro de cor na tela (térmica laranja, baixa luz verde) para quem está com o modo ligado
   if (modes.length && prefs.tint !== false && perf?.vig?.tint !== false) {
     const m = modes.includes("termica") ? "termica" : "baixa";
@@ -170,18 +184,19 @@ function wanted(now) {
       const color = STATE_COLOR[node.state] || "#4fc3ff";
       const size = Math.max(dpi * 0.9, (it.image ? (it.image.width * dpi) / (it.grid?.dpi || it.image.width) : dpi) * Math.abs(it.scale?.x ?? 1)) * 1.1;
       const text = `${iconOf(node.type)} ${node.name} · ${stateLabel(node.state)}${node.hidden ? " (oculto)" : ""}`;
+      const thru = scan && inScan(it.position, myDecks, dpi, raio); // ao alcance do cyberdeck: desenha acima da névoa
       out.set(lid("ra", it.id), {
-        sig: JSON.stringify([it.position, size, text, color]),
+        sig: JSON.stringify([it.position, size, text, color, thru]),
         build: () => tag(buildLabel().position({ x: it.position.x, y: it.position.y - size / 2 }).plainText(text)
           .backgroundColor("#061a24").backgroundOpacity(0.85).fillColor(color).fontWeight(700).fontSize(Math.max(14, dpi / 7))
-          .cornerRadius(6).pointerDirection("DOWN").pointerHeight(6).pointerWidth(10).layer("TEXT").name(`Matriz: ${node.name}`))
+          .cornerRadius(6).pointerDirection("DOWN").pointerHeight(6).pointerWidth(10).layer(thru ? "POINTER" : "TEXT").name(`Matriz: ${node.name}`))
           .id(lid("ra", it.id)).build(),
       });
       out.set(lid("ring", it.id), {
-        sig: JSON.stringify([it.position, size, color]),
+        sig: JSON.stringify([it.position, size, color, thru]),
         build: () => tag(buildShape().shapeType("HEXAGON").position(it.position).width(size).height(size).fillOpacity(0)
           .strokeColor(color).strokeOpacity(0.9).strokeWidth(Math.max(2, dpi / 40)).strokeDash([dpi / 12, dpi / 16])
-          .layer("DRAWING")).id(lid("ring", it.id)).build(),
+          .layer(thru ? "POINTER" : "DRAWING")).id(lid("ring", it.id)).build(),
       });
     }
     // etiqueta de RA: rótulo embaixo do item, só para quem tem RA (e, se configurado, perto e na lista "só para")
@@ -191,11 +206,12 @@ function wanted(now) {
       const size = Math.max(dpi * 0.9, (it.image ? (it.image.width * dpi) / (it.grid?.dpi || it.image.width) : dpi) * Math.abs(it.scale?.x ?? 1));
       const text = etiquetaTexto(et, nodeOf(it) ? stateLabel(nodeOf(it).state) : "");
       const col = /^#[0-9a-f]{6}$/i.test(et.cor) ? et.cor : "#4fc3ff";
+      const thruE = scan && !!nodeOf(it) && !nodeOf(it).hidden && it.visible !== false && inScan(it.position, myDecks, dpi, raio);
       out.set(lid("etiq", it.id), {
-        sig: JSON.stringify([it.position, size, text, col]),
+        sig: JSON.stringify([it.position, size, text, col, thruE]),
         build: () => tag(buildLabel().position({ x: it.position.x, y: it.position.y + size / 2 }).plainText(text)
           .backgroundColor("#061a24").backgroundOpacity(0.85).fillColor(col).fontWeight(600).fontSize(Math.max(12, dpi / 8))
-          .cornerRadius(6).pointerDirection("UP").pointerHeight(6).pointerWidth(10).layer("TEXT").name(`RA: ${text.split("\n")[0]}`))
+          .cornerRadius(6).pointerDirection("UP").pointerHeight(6).pointerWidth(10).layer(thruE ? "POINTER" : "TEXT").name(`RA: ${text.split("\n")[0]}`))
           .id(lid("etiq", it.id)).build(),
       });
     }

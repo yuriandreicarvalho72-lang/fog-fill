@@ -1,4 +1,4 @@
-import { nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
+import { inScan, nodesAround, canWatch, maskCommands, cmdsBounds, CAM, NODE, DECK, wallsFrom, rayDist, blocked, inCone, sees, coneDir, conePolygon, seenBy, camOn, nodeOf, hasAccess, nodeChanges, doorLock } from "../src/core.js";
 const ok = (n, v, e) => console.log((JSON.stringify(v) === JSON.stringify(e) ? "ok  " : "ERRO") + " " + n + ": " + JSON.stringify(v));
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -123,4 +123,13 @@ ok("câmera do térreo não vê quem está em cima", seenBy(camDown, [camDown, u
   const s3 = laserStep(new Set(), ['a'], 10000, 11000, 3);
   ok("saiu e voltou dentro do cooldown: não dispara", s3.fire, false);
   ok("passado o cooldown: dispara de novo", laserStep(new Set(), ['a'], 10000, 13100, 3).fire, true);
+}
+
+// ---- varredura do cyberdeck (1.7) ----
+{
+  const d = [{ x: 0, y: 0 }, { x: 2000, y: 0 }];
+  ok("varredura: dentro do alcance de um dos decks", [inScan({ x: 500, y: 0 }, d, 100, 10), inScan({ x: 1800, y: 100 }, d, 100, 10)], [true, true]);
+  ok("varredura: fora do alcance de todos", inScan({ x: 1000, y: 0 }, d, 100, 5), false);
+  ok("varredura: alcance 0 = tudo, sem deck = nada", [inScan({ x: 9999, y: 0 }, d, 100, 0), inScan({ x: 0, y: 0 }, [], 100, 10)], [true, false]);
+  ok("varredura: na borda conta", inScan({ x: 1000, y: 0 }, [{ x: 0, y: 0 }], 100, 10), true);
 }

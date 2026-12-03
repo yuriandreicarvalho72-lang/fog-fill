@@ -385,6 +385,7 @@ function renderPlayer() {
     </div>`; };
   $("main").innerHTML = `<h1>Matriz: nós ao redor</h1>
     <label class="check"><input type="checkbox" id="pRa" ${prefs.ra ? "checked" : ""} /> Ver a camada RA no mapa</label>
+    ${ar.temDeck ? `<label class="check"><input type="checkbox" id="pVarr" ${prefs.varredura !== false ? "checked" : ""} /> Varredura: ver os nós ao alcance através da névoa</label>` : ""}
     ${ar.temDeck ? `<label>Alcance do seu commlink (quadrados, 0 = todos)<input type="number" id="pRaio" min="0" step="1" value="${raio}" /></label>` : '<p class="hint">Seu acesso foi liberado pelo mestre (sem token com commlink): aparecem todos os nós.</p>'}
     <p class="hint">Escolha o que fazer com um nó: o mestre decide (role o teste dele).</p>
     ${ar.perto.length ? ar.perto.map(row).join("") : '<p class="hint">Nenhum nó da Matriz ao seu alcance.</p>'}
@@ -392,6 +393,7 @@ function renderPlayer() {
     ${vis}`;
   $("pRaio")?.addEventListener("change", (e) => { setPrefs({ ...getPrefs(), raio: Math.max(0, Number(e.target.value) || 0) }); render(); });
   $("pRa").onchange = (e) => setPrefs({ ...getPrefs(), ra: e.target.checked });
+  $("pVarr")?.addEventListener("change", (e) => setPrefs({ ...getPrefs(), varredura: e.target.checked }));
   for (const b of document.querySelectorAll("[data-feed]")) b.onclick = () => OBR.player.setMetadata({ [FEED]: b.dataset.feed });
   for (const b of document.querySelectorAll("[data-req]")) {
     b.onclick = () => {

@@ -175,6 +175,16 @@ export function nodesAround(nodes, decks, dpi, raio) {
   return { perto: near, longe: rows.filter((r) => !near.includes(r)).map((r) => r.item), temDeck: true };
 }
 
+/**
+ * Varredura do cyberdeck: o ponto está ao alcance de algum cyberdeck do jogador? (alcance em quadrados; 0 = sem limite).
+ * decks = posições dos tokens com commlink/cyberdeck. Sem deck (acesso liberado só pelo mestre) não há varredura: false.
+ */
+export function inScan(pos, decks, dpi, raio) {
+  if (!decks.length) return false;
+  if (!(raio > 0)) return true;
+  return decks.some((d) => Math.hypot(pos.x - d.x, pos.y - d.y) <= raio * dpi);
+}
+
 /** Este jogador pode ver pela câmera? Jogador: só câmera HACKEADA e com acesso à Matriz. Mestre: qualquer câmera (para testar). */
 export function canWatch(it, playerId, role, items, access) {
   if (!camOf(it)) return false;
