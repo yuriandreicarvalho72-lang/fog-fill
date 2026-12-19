@@ -2,7 +2,7 @@ import { controls } from "./visibility.js";
 // Vigilância em segundo plano (todos os navegadores):
 // - desenha os cones das câmeras e a camada RA da Matriz como itens LOCAIS (cada um vê o que pode ver);
 // - no mestre líder: vê quem entrou nos cones, avisa e manda o evento para o Gatilhos; aplica pedidos de hack.
-import OBR, { buildPath, buildLabel, buildShape, buildEffect, buildCurve } from "@owlbear-rodeo/sdk";
+import OBR, { buildPath, buildLabel, buildShape, buildEffect, buildCurve, buildImage } from "@owlbear-rodeo/sdk";
 import {
   CAM, NODE, DECK, ACCESS, STATE_COLOR, camOf, camOn, nodeOf, coneDir, toWorld, OLHAR, olharOf, conePolygon, seenBy, wallsFrom,
   hasAccess, inScan, smokeChanges, smokeSweepPlan, revealItems, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
@@ -107,15 +107,20 @@ function wanted(now) {
     const sv = soRAView(it, { gm, ra, decks: myDecks, dpi, raio });
     if (sv) {
       const real = it.metadata[RA_IMG];
-      const copy = JSON.parse(JSON.stringify(it));
-      Object.assign(copy, {
-        id: lid("cra", it.id), image: { ...it.image, url: real.url, mime: real.mime || it.image.mime }, visible: true, locked: true, disableHit: true,
-        attachedTo: it.id, disableAttachmentBehavior: ["VISIBLE", "LOCKED", "COPY"], metadata: { [LOCAL]: true }, // presa ao item: anda junto no arraste
-      });
-      if (sv === "acima") copy.layer = "POINTER";
-      const move = { position: { ...it.position }, rotation: it.rotation, scale: { ...it.scale } };
-      const key = JSON.stringify([real.url, real.mime, sv, it.layer, it.image.width, it.image.height, it.grid]);
-      out.set(copy.id, { sig: key + JSON.stringify(move), liveKey: key, live: { move }, build: () => copy });
+      const g = it.grid || {};
+      const img = { width: it.image.width, height: it.image.height, url: real.url, mime: real.mime || it.image.mime || "image/png" };
+      const grid = { dpi: g.dpi || it.image.width || dpi, offset: g.offset || { x: (it.image.width || 0) / 2, y: (it.image.height || 0) / 2 } };
+      const move = { position: { ...it.position }, rotation: it.rotation || 0, scale: { ...(it.scale || { x: 1, y: 1 }) } };
+      const key = JSON.stringify([real.url, img.mime, sv, it.layer, img.width, img.height, grid]);
+      // cópia "duplicada e linkada": imagem de verdade, presa à câmera (anda, gira e espelha junto)
+      const build = (preso = true) => {
+        let bb = buildImage(img, grid).id(lid("cra", it.id)).name(`Câmera (commlink): ${itemName(it)}`)
+          .position(move.position).rotation(move.rotation).scale(move.scale).layer(sv === "acima" ? "POINTER" : it.layer)
+          .zIndex(Number(it.zIndex) || 0).visible(true).locked(true).disableHit(true).metadata({ [LOCAL]: true });
+        if (preso) bb = bb.attachedTo(it.id).disableAttachmentBehavior(["VISIBLE", "LOCKED", "COPY"]);
+        return bb.build();
+      };
+      out.set(lid("cra", it.id), { sig: key + JSON.stringify(move), liveKey: key, live: { move }, build, sep: true });
     }
     if (cam && ((gm && prefs.cones) || (cam.showAll && it.visible !== false && (!cam.soRA || ra)))) {
       const st = nodeOf(it)?.state ?? "ativo";
@@ -257,7 +262,7 @@ function wanted(now) {
   return out;
 }
 
-let drawing = false, again = false;
+let drawing = false, again = false, craErr = false;
 async function draw() {
   if (!ready) return;
   if (drawing) { again = true; return; }
@@ -293,9 +298,21 @@ async function draw() {
       const redo = add.filter((k) => shown.has(k));
       if (del.length || redo.length) await OBR.scene.local.deleteItems([...del, ...redo]).catch(() => {});
       for (const k of del) shown.delete(k);
-      if (add.length) {
-        await OBR.scene.local.addItems(add.map((k) => want.get(k).build())).catch((e) => console.error(`[${ID}]`, e));
-        for (const k of add) shown.set(k, want.get(k).sig);
+      const sep = add.filter((k) => want.get(k).sep), rest = add.filter((k) => !want.get(k).sep);
+      if (rest.length) {
+        await OBR.scene.local.addItems(rest.map((k) => want.get(k).build())).catch((e) => console.error(`[${ID}]`, e));
+        for (const k of rest) shown.set(k, want.get(k).sig);
+      }
+      // câmeras só-commlink: uma por vez, para um erro não apagar o resto; se não der para prender ao item, cria solta
+      for (const k of sep) {
+        const w = want.get(k);
+        try { await OBR.scene.local.addItems([w.build(true)]); }
+        catch (e) {
+          console.error(`[${ID}] cópia presa da câmera falhou, criando solta`, e);
+          try { await OBR.scene.local.addItems([w.build(false)]); }
+          catch (e2) { console.error(`[${ID}]`, e2); if (role === "GM" && !craErr) { craErr = true; OBR.notification.show(`Vigilância: não consegui desenhar a câmera só-commlink (${String(e2?.message || e2).slice(0, 120)})`, "ERROR"); } }
+        }
+        shown.set(k, w.sig);
       }
     } while (again);
   } finally { drawing = false; }

@@ -18,4 +18,5 @@ Precisa de Node, Python 3 e Playwright (`require('playwright')` já vem no ambie
 Copie um exemplo. O padrão é: abrir `http://localhost:8001/index.html`, definir `window.items`, `window.meta` e os
 `window.responders` (respostas às chamadas OBR_*), carregar a extensão com `window.load(url?obrref=...)` e disparar eventos com
 `window.emit('OBR_...', dados)`. Mensagens enviadas pela extensão ficam em `window.sent`.
+Com `window.rejectErrors = true`, um responder que lança erro faz a chamada da extensão ser rejeitada (como o Owlbear real recusando um item).
 Para o painel, carregue `.../<ext>/index.html`; para o motor, `.../<ext>/background.html`.

@@ -28,6 +28,7 @@ de tokens com commlink/cyberdeck) desenha uma **cópia local** dela, presa ao it
 - Item escondido ou nó oculto na Matriz: jogador não vê. O mestre sempre vê a cópia.
 - Imagem trocada depois (Trocador, Gatilhos): o mestre líder guarda a nova como real e volta a transparente. Desmarcar a caixa
   ou "deixar de ser câmera" devolve a imagem original.
+- **1.10.1:** a cópia passou a ser montada com o construtor de imagem do SDK (`buildImage`), presa à câmera (anda, gira e espelha junto), em vez de um clone do item; é criada separada das outras, e se o Owlbear recusar a versão presa ela é criada solta (a posição é atualizada no lugar). Se nem assim der, o mestre recebe um aviso com o erro.
 - Testes: `test/core.mjs` (`soRAFix`, `soRAView`), `tools/emulador/exemplos/vigilancia-camera-so-commlink.cjs` e `vigilancia-painel-so-commlink.cjs`.
 
 ## Matriz (RA)

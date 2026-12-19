@@ -7,10 +7,10 @@ const { chromium } = require('playwright');
   const ok = (n, v, e) => console.log((JSON.stringify(v) === JSON.stringify(e) ? 'ok  ' : 'ERRO') + ' ' + n + ': ' + JSON.stringify(v));
   const errs = [];
   const T = 'http://localhost:8002/vigilancia/transparente.png';
-  async function open(role, id, conn, { access, pronta = true, deckX = 0 } = {}) {
+  async function open(role, id, conn, { access, pronta = true, deckX = 0, recusaPreso = false } = {}) {
     const p = await b.newPage(); p.on('pageerror', (e) => errs.push(e.message));
     await p.goto('http://localhost:8001/index.html');
-    await p.evaluate(([role, id, conn, access, pronta, T, deckX]) => {
+    await p.evaluate(([role, id, conn, access, pronta, T, deckX, recusaPreso]) => {
       const img = (id, name, x, y, md = {}, extra = {}) => ({ id, name, type: 'IMAGE', layer: 'PROP', visible: true, locked: false, createdUserId: 'gmU', zIndex: 1, position: { x, y }, rotation: 0, scale: { x: 1, y: 1 }, image: { width: 100, height: 100, url: 'real.png', mime: 'image/png' }, grid: { dpi: 100, offset: { x: 50, y: 50 } }, metadata: md, ...extra });
       const camMd = { 'vigilancia/camera': { angle: 90, range: 8, showAll: true, soRA: true }, 'vigilancia/no': { name: 'Câmera 3', type: 'camera', state: 'ativo', hidden: false } };
       const cam = pronta
@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
         img('rex', 'Rex', 900, 0, {}, { layer: 'CHARACTER', createdUserId: 'bob' }),
       ];
       window.meta = { 'vigilancia/acesso': { players: access || [], autoApprove: false } };
-      window.sent = []; window.local = []; window.localUpd = 0;
+      window.sent = []; window.local = []; window.localUpd = 0; window.rejectErrors = recusaPreso;
       const apply = (list, d) => { for (const u of d.updates) { const it = list.find((i) => i.id === u.id); if (!it) continue; for (const [k, v] of Object.entries(u)) { if (k === 'id') continue; if (v === undefined) delete it[k]; else it[k] = JSON.parse(JSON.stringify(v)); } } };
       window.change = () => window.emit('OBR_SCENE_ITEMS_EVENT_CHANGE', { items: JSON.parse(JSON.stringify(window.items)) });
       Object.assign(window.responders, {
@@ -36,14 +36,14 @@ const { chromium } = require('playwright');
         OBR_SCENE_ITEMS_UPDATE_ITEMS: (d) => { apply(window.items, d); setTimeout(window.change, 5); return {}; },
         OBR_SCENE_LOCAL_GET_ALL_ITEMS: () => ({ items: window.local }),
         OBR_SCENE_LOCAL_GET_ITEMS: (d) => ({ items: window.local.filter((i) => !d.ids || d.ids.includes(i.id)) }),
-        OBR_SCENE_LOCAL_ADD_ITEMS: (d) => { window.local.push(...JSON.parse(JSON.stringify(d.items))); return {}; },
+        OBR_SCENE_LOCAL_ADD_ITEMS: (d) => { if (recusaPreso && d.items.some((i) => i.attachedTo && i.id.includes('-cra-'))) throw new Error('recusado'); window.local.push(...JSON.parse(JSON.stringify(d.items))); return {}; },
         OBR_SCENE_LOCAL_DELETE_ITEMS: (d) => { if (d.ids.includes('vigilancia-cra-cam')) window.craDel = (window.craDel || 0) + 1; window.local = window.local.filter((i) => !d.ids.includes(i.id)); return {}; },
         OBR_SCENE_LOCAL_UPDATE_ITEMS: (d) => { window.localUpd++; apply(window.local, d); return {}; },
         OBR_PLAYER_GET_SELECTION: () => ({ selection: [] }),
         OBR_PLAYER_GET_METADATA: () => ({ metadata: {} }),
         OBR_BROADCAST_SEND_MESSAGE: (d) => { window.sent.push([d.channel, d.data]); return {}; },
       });
-    }, [role, id, conn, access, pronta, T, deckX]);
+    }, [role, id, conn, access, pronta, T, deckX, recusaPreso]);
     const ref = Buffer.from('http://localhost:8001 room').toString('base64');
     await p.evaluate((u) => window.load(u), `http://localhost:8002/vigilancia/background.html?obrref=${ref}`);
     await p.waitForTimeout(1200);
@@ -104,6 +104,9 @@ const { chromium } = require('playwright');
   const bobLib = await open('PLAYER', 'bob', 'p2', { access: ['bob'] });
   c = await copia(bobLib);
   ok('Bob liberado pelo mestre (sem token de commlink): vê a câmera na camada normal', c && c.layer, 'PROP');
+  const ruim = await open('PLAYER', 'ana', 'p1', { recusaPreso: true });
+  c = await copia(ruim);
+  ok('Owlbear recusa a cópia presa: cria solta (câmera aparece mesmo assim) e o resto continua', [c && c.url, c && c.preso, c && c.layer, await cone(ruim)], ['camera.webp', null, 'POINTER', true]);
   console.log('erros:', JSON.stringify(errs));
   await b.close();
 })();

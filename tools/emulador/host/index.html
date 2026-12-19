@@ -9,9 +9,11 @@ window.addEventListener('message', (e) => {
   window.log.push({ id: m.id, data: m.data });
   const r = window.responders[m.id];
   let data = {};
-  try { data = r ? r(m.data) : {}; } catch (err) { data = {}; }
+  let fail = null;
+  try { data = r ? r(m.data) : {}; } catch (err) { data = {}; if (window.rejectErrors) fail = { name: 'Error', message: String(err && err.message || err) }; }
   const to = e.source || f.contentWindow;
-  if (m.nonce !== undefined) to.postMessage({ id: m.id + '_RESPONSE' + m.nonce, data }, '*');
+  // window.rejectErrors = true: um responder que lança erro vira rejeição da chamada (como o Owlbear real recusando)
+  if (m.nonce !== undefined) to.postMessage(fail ? { id: m.id + '_ERROR' + m.nonce, data: fail } : { id: m.id + '_RESPONSE' + m.nonce, data }, '*');
 });
 window.load = (url) => new Promise((res) => { f.onload = () => { f.contentWindow.postMessage({ id: 'OBR_READY', data: { ref: 'r', userId: 'u' } }, '*'); res(); }; f.src = url; });
 // segunda (terceira...) moldura: painel junto do segundo plano
