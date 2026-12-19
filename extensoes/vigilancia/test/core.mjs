@@ -166,3 +166,35 @@ ok("câmera do térreo não vê quem está em cima", seenBy(camDown, [camDown, u
   const items = [camIt, mk('tok', 'CHARACTER', 300), mk('mapa', 'MAP', 100), mk('longe', 'PROP', 5000), mk('oculto', 'PROP', 200, { visible: false }), mk('fog', 'FOG', 100, { type: 'FOG' })];
   ok("revela: só visíveis ao alcance, mapa antes do token, sem a própria câmera", revealItems(items, camIt, { range: 8 }, 100).map((i) => i.id), ['mapa', 'tok']);
 }
+
+// ---------------- câmera só para quem tem commlink (1.10) ----------------
+{
+  const { RA_IMG, isTransp, soRAFix, applySoRA, soRAView } = await import("../src/core.js");
+  const T = "https://x.github.io/fog-fill/vigilancia/transparente.png";
+  const camRA = (md = {}, extra = {}) => ({ id: "cr", type: "IMAGE", layer: "PROP", visible: true, position: { x: 0, y: 0 }, image: { url: "cam.webp", mime: "image/webp", width: 100, height: 100 },
+    metadata: { [CAM]: { angle: 90, range: 8, soRA: true }, [NODE]: { name: "C", type: "camera", state: "ativo" }, ...md }, ...extra });
+  ok("transparente reconhecido", [isTransp(T), isTransp(T + "?v=2"), isTransp("cam.webp")], [true, true, false]);
+  const f1 = soRAFix(camRA(), T);
+  ok("ligar: guarda a imagem real e põe a transparente", [f1.image.url, f1.image.mime, f1.real], [T, "image/png", { url: "cam.webp", mime: "image/webp" }]);
+  const ligada = camRA({ [RA_IMG]: { url: "cam.webp", mime: "image/webp" } }, { image: { url: T, mime: "image/png", width: 100, height: 100 } });
+  ok("já ligada: nada a fazer", soRAFix(ligada, T), null);
+  const trocada = { ...ligada, image: { ...ligada.image, url: "cam-quebrada.png", mime: "image/png" } };
+  ok("imagem trocada depois (Trocador): a nova vira a real", soRAFix(trocada, T).real, { url: "cam-quebrada.png", mime: "image/png" });
+  const desl = { ...ligada, metadata: { ...ligada.metadata, [CAM]: { soRA: false } } };
+  const f2 = soRAFix(desl, T);
+  ok("desligar: devolve a imagem original", [f2.image.url, f2.image.mime, f2.real], ["cam.webp", "image/webp", null]);
+  const d = JSON.parse(JSON.stringify(desl)); applySoRA(d, f2);
+  ok("aplicar: imagem volta e o backup some", [d.image.url, d.metadata[RA_IMG]], ["cam.webp", undefined]);
+  const semCam = { ...ligada, metadata: { [RA_IMG]: ligada.metadata[RA_IMG] } };
+  ok("deixou de ser câmera: devolve a imagem", soRAFix(semCam, T).image.url, "cam.webp");
+  ok("câmera comum: nada", soRAFix(camRA({ [CAM]: { soRA: false } }), T), null);
+  const deck = [{ x: 500, y: 0 }];
+  ok("sem commlink (sem RA): não vê", soRAView(ligada, { ra: false, decks: deck, dpi: 100 }), null);
+  ok("mestre: camada normal", soRAView(ligada, { gm: true }), "normal");
+  ok("commlink ao alcance (12): acima da névoa; longe: normal", [soRAView(ligada, { ra: true, decks: deck, dpi: 100 }), soRAView(ligada, { ra: true, decks: [{ x: 5000, y: 0 }], dpi: 100 })], ["acima", "normal"]);
+  const alc3 = { ...ligada, metadata: { ...ligada.metadata, [CAM]: { soRA: true, raAlcance: 3 } } };
+  ok("alcance da câmera (3) vale no lugar do commlink", soRAView(alc3, { ra: true, decks: deck, dpi: 100 }), "normal");
+  ok("acesso pelo mestre sem token: vê, camada normal", soRAView(ligada, { ra: true, decks: [], dpi: 100 }), "normal");
+  ok("escondida ou oculta na Matriz: jogador não vê", [soRAView({ ...ligada, visible: false }, { ra: true, decks: deck, dpi: 100 }), soRAView({ ...ligada, metadata: { ...ligada.metadata, [NODE]: { hidden: true, type: "camera" } } }, { ra: true, decks: deck, dpi: 100 })], [null, null]);
+  ok("câmera continua vendo com a imagem transparente", seenBy(ligada, [ligada, it("a", 300, 0)], [], 100), ["a"]);
+}

@@ -1,6 +1,6 @@
 // Operações da Vigilância com o SDK (usadas pelo segundo plano, pelo painel e pelo popover de aprovação).
 import OBR, { buildShape, buildLine } from "@owlbear-rodeo/sdk";
-import { CAM, NODE, ACCESS, DEFAULT_CAM, LASER, DEFAULT_LASER, isLaserShape, newNode, nodeOf, stateLabel } from "./core.js";
+import { CAM, NODE, ACCESS, DEFAULT_CAM, LASER, DEFAULT_LASER, isLaserShape, newNode, nodeOf, stateLabel, soRAFix, applySoRA } from "./core.js";
 import { RUIDO, RONDA, PONTO, VERDADE, ETIQ, DEFAULT_ETIQ, DEFAULT_RONDA, ruidoCfg, routeOf } from "./extra.js";
 
 export const ID = "vigilancia";
@@ -76,6 +76,23 @@ export async function makeNode(ids) {
 
 export async function editCam(id, fn) {
   await OBR.scene.items.updateItems([id], (d) => { for (const it of d) it.metadata[CAM] = fn({ ...DEFAULT_CAM, ...(it.metadata[CAM] || {}) }); });
+}
+/** Liga/desliga "só quem tem commlink vê": troca a imagem da cena pelo PNG transparente (ou devolve a original). */
+export async function setSoRA(id, on) {
+  const transp = url("transparente.png");
+  await OBR.scene.items.updateItems([id], (d) => {
+    for (const it of d) {
+      if (it.metadata[CAM]) it.metadata[CAM] = { ...DEFAULT_CAM, ...it.metadata[CAM], soRA: !!on };
+      applySoRA(it, soRAFix(it, transp));
+    }
+  });
+}
+/** Deixa de ser câmera (devolve a imagem original se ela estava transparente). */
+export async function unCamera(id) {
+  const transp = url("transparente.png");
+  await OBR.scene.items.updateItems([id], (d) => {
+    for (const it of d) { delete it.metadata[CAM]; if (it.metadata[NODE]?.type === "camera") delete it.metadata[NODE]; applySoRA(it, soRAFix(it, transp)); }
+  });
 }
 export async function editNode(id, fn) {
   await OBR.scene.items.updateItems([id], (d) => { for (const it of d) it.metadata[NODE] = fn({ ...(nodeOf(it) || newNode(it)) }); });

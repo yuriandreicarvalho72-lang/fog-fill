@@ -18,7 +18,7 @@ export const STATE_COLOR = { ativo: "#4fc3ff", desativado: "#8a8f98", loop: "#c0
 export const iconOf = (type) => TYPES.find((t) => t[0] === type)?.[2] || "◈";
 export const stateLabel = (s) => STATES.find((x) => x[0] === s)?.[1] || s;
 
-export const DEFAULT_CAM = { angle: 90, range: 8, dir: 0, sweep: 0, period: 8, showAll: false, alertAll: false, ignore: [], hiddenSeen: false, ouve: false, verGuardas: false, smoke: false };
+export const DEFAULT_CAM = { angle: 90, range: 8, dir: 0, sweep: 0, period: 8, showAll: false, alertAll: false, ignore: [], hiddenSeen: false, ouve: false, verGuardas: false, smoke: false, soRA: false, raAlcance: 0 };
 // Chave do Smoke & Spectre que liga/desliga a visão de um token (alcance, cone e falloff ficam como o mestre configurou no Smoke).
 export const SMOKE_HAS_VISION = "com.battle-system.smoke/hasVision";
 
@@ -435,4 +435,44 @@ export function revealItems(items, camItem, cam, dpi) {
     out.push({ it, rank });
   }
   return out.sort((a, b) => a.rank - b.rank || (a.it.zIndex ?? 0) - (b.it.zIndex ?? 0)).map((x) => x.it);
+}
+
+// ---------------- câmera só para quem tem commlink (1.10) ----------------
+// A imagem do item na cena vira um PNG transparente (todos sem commlink veem "nada"); a imagem de verdade fica guardada
+// neste metadado e cada navegador com RA desenha uma cópia local dela (acima da névoa quando o commlink está ao alcance).
+export const RA_IMG = "vigilancia/imagem-real"; // metadado do item: { url, mime } da imagem original
+export const isTransp = (u) => /\/transparente\.png(\?.*)?$/.test(String(u || ""));
+export const soRAOf = (it) => {
+  const c = camOf(it);
+  return c?.soRA && it?.type === "IMAGE" && it.image ? c : null;
+};
+/** O que mudar no item para a imagem bater com a opção (null = nada). { image?, real: {url,mime} | null } */
+export function soRAFix(it, transp) {
+  if (it?.type !== "IMAGE" || !it.image) return null;
+  const want = !!camOf(it)?.soRA;
+  const real = it.metadata?.[RA_IMG];
+  const transpNow = isTransp(it.image.url);
+  if (want && !transpNow) return { image: { ...it.image, url: transp, mime: "image/png" }, real: { url: it.image.url, mime: it.image.mime || "" } };
+  if (!want && real && transpNow) return { image: { ...it.image, url: real.url, mime: real.mime || it.image.mime }, real: null };
+  if (!want && real) return { real: null };
+  return null;
+}
+/** Aplica soRAFix num rascunho de updateItems. */
+export function applySoRA(draft, fix) {
+  if (!fix) return;
+  if (fix.image) draft.image = fix.image;
+  if (fix.real) draft.metadata[RA_IMG] = fix.real; else delete draft.metadata[RA_IMG];
+}
+/**
+ * Como este navegador desenha a câmera só-commlink: null (não vê), "normal" (camada do item, a névoa cobre) ou "acima" (POINTER).
+ * Mestre vê sempre na camada normal. Jogador precisa de RA; item escondido ou nó oculto na Matriz não aparece.
+ * Acima da névoa quando um commlink/cyberdeck dele está ao alcance (alcance da câmera; 0 = o alcance do commlink do jogador).
+ */
+export function soRAView(it, { gm = false, ra = false, decks = [], dpi = 150, raio = 12 } = {}) {
+  const c = soRAOf(it);
+  if (!c || !it.metadata?.[RA_IMG]?.url) return null;
+  if (gm) return "normal";
+  if (!ra || it.visible === false || nodeOf(it)?.hidden) return null;
+  const alc = Number(c.raAlcance) > 0 ? Number(c.raAlcance) : raio;
+  return decks.length && inScan(it.position, decks, dpi, alc) ? "acima" : "normal";
 }

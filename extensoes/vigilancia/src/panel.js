@@ -5,7 +5,7 @@ import "./compact.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { FEED, canWatch, nodesAround, CAM, NODE, DECK, STATES, TYPES, ACTIONS, STATE_COLOR, camOf, nodeOf, laserOf, isLaserShape, LASER, hasAccess, iconOf, stateLabel, isToken, VISION, ONLY, MODES, visionOf, ownedBy, modeLabel } from "./core.js";
 import { ruidoCfg, rondaOf, routeOf, verdadeOf, VERDADE, DEFAULT_RONDA, ETIQ, DEFAULT_ETIQ } from "./extra.js";
-import { editEtiqueta, fazerRuido, setRuido, editRonda, addPonto, clearRota, editVerdade, PENDING, CH_REQ, CH_RES, CH_VISION, getPrefs, setPrefs, getAccess, setAccess, makeCamera, makeNode, makeLaser, createLaser, editLaser, CH_LASER_TESTE, editCam, editNode, setState, decide, itemName, applyTheme } from "./ops.js";
+import { editEtiqueta, fazerRuido, setRuido, editRonda, addPonto, clearRota, editVerdade, PENDING, CH_REQ, CH_RES, CH_VISION, getPrefs, setPrefs, getAccess, setAccess, makeCamera, makeNode, makeLaser, setSoRA, unCamera, createLaser, editLaser, CH_LASER_TESTE, editCam, editNode, setState, decide, itemName, applyTheme } from "./ops.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -63,6 +63,9 @@ function camForm(it) {
     <label class="check"><input type="checkbox" data-camb="verGuardas" ${c.verGuardas ? "checked" : ""} /> Vê guardas e outras câmeras (desligado: eles não ativam esta câmera)</label>
     <label class="check"><input type="checkbox" data-camb="smoke" ${c.smoke ? "checked" : ""} /> 🌫 Revelar o cone na névoa (Smoke &amp; Spectre) enquanto alguém assiste</label>
     ${c.smoke ? '<p class="hint">Antes, no Smoke: botão direito na câmera → Enable Vision e ajuste alcance, ângulo e falloff; o dono do token deve ser o mestre. Esta extensão só liga e desliga a visão (chave hasVision). Todos os jogadores veem a área revelada enquanto alguém assiste.</p>' : ""}
+    <label class="check"><input type="checkbox" id="camRA" ${c.soRA ? "checked" : ""} ${it.type === "IMAGE" ? "" : "disabled"} /> 📡 Só quem tem commlink vê esta câmera (para os outros a imagem fica transparente)</label>
+    ${c.soRA ? `<label class="inline">acima da névoa a até <input type="number" data-cam="raAlcance" min="0" step="1" value="${c.raAlcance}" /> quadrados do commlink (0 = alcance do commlink de cada jogador)</label>
+    <p class="hint">Na cena a imagem fica transparente; quem tem commlink/cyberdeck vê a câmera (através da névoa quando o commlink dele está ao alcance). Cone, alerta, hack e Ver pela câmera continuam iguais. Quem não tem commlink não vê nem o cone. Dica: tranque o item para ninguém selecionar a câmera invisível sem querer.</p>` : ""}
     <label class="check"><input type="checkbox" data-camb="ouve" ${c.ouve ? "checked" : ""} /> 👂 Ouve ruídos (tiros, barulhos${ruido.on ? "" : "; o ruído está desligado na cena"})</label>
     <div class="sub">Não vê (aliados): ${ign || '<span class="hint">ninguém</span>'} ${ignAdd} <button type="button" class="mini" id="ignSel">usar seleção</button> ${ign ? '<button type="button" class="mini" id="ignClr">limpar</button>' : ""}</div>
     <div class="row"><span class="hint grow">Estado: ${chip(n?.state || "ativo")}</span><button type="button" class="mini danger" id="camDel">deixar de ser câmera</button></div>
@@ -289,7 +292,8 @@ function bindGM() {
   $("lsDel")?.addEventListener("click", () => OBR.scene.items.updateItems([one.id], (d) => { for (const it of d) { delete it.metadata[LASER]; if (it.metadata[NODE]?.type === "laser") delete it.metadata[NODE]; } }));
   $("mkLaser")?.addEventListener("click", () => makeLaser([one.id]));
   $("newLaser")?.addEventListener("click", () => createLaser());
-  $("camDel")?.addEventListener("click", () => OBR.scene.items.updateItems([one.id], (d) => { for (const it of d) { delete it.metadata[CAM]; if (it.metadata[NODE]?.type === "camera") delete it.metadata[NODE]; } }));
+  $("camDel")?.addEventListener("click", () => unCamera(one.id));
+  $("camRA")?.addEventListener("change", (e) => setSoRA(one.id, e.target.checked));
   for (const el of document.querySelectorAll("[data-node]")) el.onchange = () => editNode(one.id, (n) => ({ ...n, [el.dataset.node]: el.value.trim() || n[el.dataset.node] }));
   for (const el of document.querySelectorAll("[data-nodeb]")) el.onchange = () => editNode(one.id, (n) => ({ ...n, [el.dataset.nodeb]: el.checked }));
   for (const b of document.querySelectorAll("[data-state]")) b.onclick = () => setState([one.id], b.dataset.state);

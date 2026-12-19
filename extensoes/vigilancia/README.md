@@ -15,6 +15,21 @@ Câmeras, guardas e torretas com cone de visão, e a camada de Realidade Aumenta
   (os jogadores também, se marcado) e o evento vai para o Gatilhos.
 - Toda câmera é também um nó da Matriz. Só câmera **ativa** vê: desativada, em loop ou hackeada não vê nem avisa.
 
+## Câmera só para quem tem commlink (1.10)
+
+No painel da câmera: **📡 Só quem tem commlink vê esta câmera**. A imagem do item na cena vira um PNG transparente
+(`transparente.png`), então quem não tem commlink não vê nada (nem o cone, mesmo com "Jogadores também veem o cone").
+A imagem de verdade fica guardada em `vigilancia/imagem-real` e cada navegador com RA (mestre, jogadores liberados e donos
+de tokens com commlink/cyberdeck) desenha uma **cópia local** dela, presa ao item.
+- **Através da névoa:** quando um commlink/cyberdeck do jogador está ao alcance, a cópia sobe para a camada POINTER (acima da névoa).
+  Alcance: o campo "acima da névoa a até N quadrados" da câmera; 0 = o "Alcance do seu commlink" do jogador (padrão 12).
+  Fora do alcance (ou sem token de commlink) a cópia fica na camada do item e a névoa cobre.
+- **A câmera continua igual:** cone, alerta, Gatilhos, hack, ruído, ronda e Ver pela câmera não dependem da imagem.
+- Item escondido ou nó oculto na Matriz: jogador não vê. O mestre sempre vê a cópia.
+- Imagem trocada depois (Trocador, Gatilhos): o mestre líder guarda a nova como real e volta a transparente. Desmarcar a caixa
+  ou "deixar de ser câmera" devolve a imagem original.
+- Testes: `test/core.mjs` (`soRAFix`, `soRAView`), `tools/emulador/exemplos/vigilancia-camera-so-commlink.cjs` e `vigilancia-painel-so-commlink.cjs`.
+
 ## Matriz (RA)
 
 - Botão direito → **Virar nó da Matriz** (porta, painel, arquivo...). Cada nó tem nome, tipo e estado

@@ -8,6 +8,7 @@ import {
   hasAccess, inScan, smokeChanges, smokeSweepPlan, revealItems, SMOKE_HAS_VISION, canWatch, maskCommands, cmdsBounds, FEED, nodeChanges, doorLock, iconOf, stateLabel,
   VISION, ONLY, TINT, activeModes, toggleVision, visionOf, ownedBy, EST_GROUPS, sameFloor,
   LASER, laserOf, laserOn, isLaserShape, laserSegments, laserTouched, laserWatchers, laserStep,
+  RA_IMG, soRAFix, applySoRA, soRAView,
 } from "./core.js";
 import {
   ruidoCfg, hears, shotRaio, rondaOf, routeOf, portasStep, doorTrigger, isDoorLine, doorOpenNow, doorLockedNow, patrolInit, patrolStep, investigate, hold, verdadeOf, versionFor, appearance, ETIQ, etiquetaOf, etiquetaTexto, etiquetaVisivel,
@@ -102,7 +103,21 @@ function wanted(now) {
   }
   for (const it of items) {
     const cam = camOf(it);
-    if (cam && ((gm && prefs.cones) || (cam.showAll && it.visible !== false))) {
+    // câmera só para quem tem commlink: a imagem da cena é transparente; quem tem RA vê esta cópia (acima da névoa se o commlink está perto)
+    const sv = soRAView(it, { gm, ra, decks: myDecks, dpi, raio });
+    if (sv) {
+      const real = it.metadata[RA_IMG];
+      const copy = JSON.parse(JSON.stringify(it));
+      Object.assign(copy, {
+        id: lid("cra", it.id), image: { ...it.image, url: real.url, mime: real.mime || it.image.mime }, visible: true, locked: true, disableHit: true,
+        attachedTo: it.id, disableAttachmentBehavior: ["VISIBLE", "LOCKED", "COPY"], metadata: { [LOCAL]: true }, // presa ao item: anda junto no arraste
+      });
+      if (sv === "acima") copy.layer = "POINTER";
+      const move = { position: { ...it.position }, rotation: it.rotation, scale: { ...it.scale } };
+      const key = JSON.stringify([real.url, real.mime, sv, it.layer, it.image.width, it.image.height, it.grid]);
+      out.set(copy.id, { sig: key + JSON.stringify(move), liveKey: key, live: { move }, build: () => copy });
+    }
+    if (cam && ((gm && prefs.cones) || (cam.showAll && it.visible !== false && (!cam.soRA || ra)))) {
       const st = nodeOf(it)?.state ?? "ativo";
       if (st !== "desativado" || gm) {
         const seen = camOn(it) && seenBy(it, items, walls, dpi, now, estGroups).length > 0;
@@ -256,7 +271,7 @@ async function draw() {
       for (const [k, w] of want) {
         const old = shown.get(k);
         if (old === undefined) add.push(k);
-        else if (old !== w.sig) (w.live && old !== "" ? live : add).push(k);
+        else if (old !== w.sig) (w.live && old !== "" && (!w.liveKey || old.startsWith(w.liveKey)) ? live : add).push(k);
       }
       // cones que só giraram (varredura) ou mudaram de cor: atualiza no lugar
       const relive = live.filter((k) => !add.includes(k));
@@ -264,6 +279,7 @@ async function draw() {
         await OBR.scene.local.updateItems(relive, (d) => {
           for (const it of d) {
             const w = want.get(it.id);
+            if (w.live.move) { Object.assign(it, JSON.parse(JSON.stringify(w.live.move))); continue; } // cópia da câmera só-commlink: só a posição mudou
             const camItem = items.find((x) => lid("cone", x.id) === it.id || lid("feed", x.id) === it.id);
             if (camItem) it.position = { ...camItem.position };
             it.commands = w.live.cmds;
@@ -344,6 +360,20 @@ async function syncFeed(want) {
     const min = { x: b.min.x - m, y: b.min.y - m }, max = { x: b.max.x + m, y: b.max.y + m };
     await OBR.viewport.animateToBounds({ min, max, center: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }, width: max.x - min.x, height: max.y - min.y }).catch(() => {});
   }
+}
+
+// ---------- câmera só para quem tem commlink: a imagem da cena fica transparente (só o mestre líder mexe) ----------
+// Cobre a imagem trocada depois (Trocador, Gatilhos) e o "deixar de ser câmera" (devolve a imagem original).
+let raBusy = false;
+async function syncSoRA() {
+  if (!ready || role !== "GM" || !leader || raBusy) return;
+  const transp = url("transparente.png");
+  const ids = items.filter((it) => soRAFix(it, transp)).map((it) => it.id);
+  if (!ids.length) return;
+  raBusy = true;
+  try {
+    await OBR.scene.items.updateItems(ids, (d) => { for (const it of d) applySoRA(it, soRAFix(it, transp)); });
+  } catch (e) { console.error(`[${ID}]`, e); } finally { raBusy = false; }
 }
 
 // ---------- visão do Smoke nas câmeras assistidas (só o mestre líder mexe) ----------
@@ -702,6 +732,7 @@ async function loadScene() {
   for (const it of items) if (camOf(it)) prevSeen.set(it.id, new Set(seenBy(it, items, walls, dpi, Date.now(), estGroups)));
   ready = true;
   draw();
+  syncSoRA();
   const pm = await OBR.player.getMetadata().catch(() => ({}));
   if (pm?.[FEED]) syncFeed(pm[FEED]);
 }
@@ -725,7 +756,7 @@ OBR.onReady(async () => {
       controls.openPanel().catch(() => {});
     }
   });
-  OBR.party.onChange(() => { refreshLeader().then(syncSmoke); });
+  OBR.party.onChange(() => { refreshLeader().then(() => { syncSmoke(); syncSoRA(); }); });
 
   // ----- ícone do comlink na barra lateral (o jogador abre o painel da Matriz) -----
   await controls.tool.createAction({
@@ -818,7 +849,7 @@ OBR.onReady(async () => {
   OBR.scene.onReadyChange((r) => { if (r) loadScene(); else { ready = false; shown.clear(); } });
   let drawT = null;
   const drawSoon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 80); }; // junta as mudanças de itens (guardas andando) num só redesenho
-  OBR.scene.items.onChange((list) => { items = list; walls = wallsFrom([...localWalls, ...items]); watchNodes(); if (watch) syncFeed(watch); drawSoon(); syncSmoke(); });
+  OBR.scene.items.onChange((list) => { items = list; walls = wallsFrom([...localWalls, ...items]); watchNodes(); if (watch) syncFeed(watch); drawSoon(); syncSmoke(); syncSoRA(); });
   OBR.scene.local.onChange((list) => {
     const w = list.filter((i) => i.type === "WALL" || i.metadata?.["com.battle-system.smoke/isVisionLine"]);
     const sig = JSON.stringify(w.map((i) => [i.id, i.position, i.rotation, i.points, i.blocking]));
